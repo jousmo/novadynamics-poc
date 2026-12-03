@@ -59,8 +59,8 @@ decisions behind it. Each entry has a decision, the rationale, and the alternati
 
 - **Decision**: no backtracking regex at all. Collect digit groups with `/\d+/g`, chain groups
   separated by exactly one space or dash, then evaluate spans aligned to group boundaries that hold
-  13–19 digits. At each group, keep the longest span that passes Luhn, redact it, and continue after
-  it.
+  13–19 digits and pass Luhn. Select spans longest first (leftmost on ties) without overlap, so a
+  preceding number can never steal the start of a real card (`Order 14 4111 1111 1111 1111`).
 - **Rationale**: linear time. Handles a card followed by an expiry date or CVV in the same chain
   (`4111 1111 1111 1111 123` redacts the 16-digit card). Never matches inside a longer unseparated
   digit run ("not part of a longer number"). Luhn keeps false positives low.

@@ -48,9 +48,9 @@ Single project: `src/`, `tests/` at the repository root (see plan.md › Project
 
 **⚠️ CRITICAL**: no user story work starts before this phase is complete
 
-- [ ] T007 [P] Write Luhn tests in `tests/unit/luhn.test.ts` (known valid PANs: Visa 16/13/19, Mastercard, Amex 15, Discover; invalid checksum; empty and non-digit input → false)
-- [ ] T008 [P] Implement `isLuhnValid(digits: string): boolean` in `src/security/luhn.ts`
-- [ ] T009 [P] Write sanitizer tests in `tests/unit/sanitizer.test.ts`:
+- [X] T007 [P] Write Luhn tests in `tests/unit/luhn.test.ts` (known valid PANs: Visa 16/13/19, Mastercard, Amex 15, Discover; invalid checksum; empty and non-digit input → false)
+- [X] T008 [P] Implement `isLuhnValid(digits: string): boolean` in `src/security/luhn.ts`
+- [X] T009 [P] Write sanitizer tests in `tests/unit/sanitizer.test.ts`:
   - emails, including subdomains, `+` tags and trailing punctuation
   - cards with spaces, dashes and no separator; 13/15/16/19 digits
   - invalid Luhn not redacted; card followed by CVV or expiry in the same chain
@@ -61,23 +61,23 @@ Single project: `src/`, `tests/` at the repository root (see plan.md › Project
   - full-width digits and zero-width characters
   - unchanged text when there is no PII
   - counts per type; `containsPii`
-- [ ] T010 [P] Write ReDoS performance tests in `tests/unit/sanitizer.redos.test.ts`: 10 kb adversarial inputs (letters without `@`, repeated `a@`, long dotted domains, digits, `1 ` and `1-` chains, dots, `@`, NFKC-expanding `ﷺ`) each sanitized in < 50 ms (SC-006)
-- [ ] T011 Implement `src/security/sanitizer.ts` per research.md R5–R8:
+- [X] T010 [P] Write ReDoS performance tests in `tests/unit/sanitizer.redos.test.ts`: 10 kb adversarial inputs (letters without `@`, repeated `a@`, long dotted domains, digits, `1 ` and `1-` chains, dots, `@`, NFKC-expanding `ﷺ`) each sanitized in < 50 ms (SC-006)
+- [X] T011 Implement `src/security/sanitizer.ts` per research.md R5–R8:
   - `canonicalize`: NFKC, then strip `\p{Cf}`
   - `EMAIL` regex `[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,63}`
-  - card scan: `/\d+/g` groups chained by exactly one space or dash; group-aligned spans of 13–19 digits; longest Luhn-valid span first
+  - card scan: `/\d+/g` groups chained by exactly one space or dash; group-aligned spans of 13–19 digits; Luhn-valid spans chosen longest first, without overlap
   - SSN regex `(?<!\d)(?:\d{3}[ -]\d{2}[ -]\d{4}|\d{9})(?!\d)`
   - exports `sanitize(text) → { redacted, counts }` and `containsPii(text)`
   - placeholders `<REDACTED: EMAIL|CREDIT_CARD|SSN>`
-- [ ] T012 [P] Write encryption tests in `tests/unit/encryption.test.ts`:
+- [X] T012 [P] Write encryption tests in `tests/unit/encryption.test.ts`:
   - round trip; a different IV on every call
   - tampered `iv`, `authTag` or `ciphertext` is rejected
   - wrong AAD is rejected
   - `parseEncryptionKey` rejects missing, empty, non-base64, non-canonical, 16-byte and 64-byte keys, and error messages never contain the key
-- [ ] T013 [P] Implement `src/security/encryption.ts`: `parseEncryptionKey(value) → KeyObject` (canonical base64, exactly 32 bytes), `encrypt(plaintext, key, aad) → { iv, authTag, ciphertext }` (AES-256-GCM, 12-byte random IV, 16-byte tag, base64), `decrypt(payload, key, aad)` (validates IV/tag lengths, verifies tag)
-- [ ] T014 [P] Write config tests in `tests/unit/config.test.ts`: defaults; overrides; empty strings treated as unset; invalid `MOCK_AI_FAILURE_RATE` (`1.5`, `abc`); invalid `DEMO_MODE`; invalid/missing key → `ConfigError` whose issues name the variable but never include the value
-- [ ] T015 Implement `src/config/config.ts`: `loadConfig(env) → AppConfig` and `ConfigError` per research.md R16 (`PORT` 3000, `AUDIT_LOG_PATH` `data/audit-log.json`, `MOCK_AI_DELAY_MS` 2000 in 0–60000, `MOCK_AI_FAILURE_RATE` 0 in 0–1, `AI_TIMEOUT_MS` 5000 in 1–120000, `CIRCUIT_RESET_TIMEOUT_MS` 30000 in 1–3600000, `DEMO_MODE` `true|false`, `AUDIT_ENCRYPTION_KEY` required)
-- [ ] T016 [P] Implement `src/observability/logger.ts` (JSON lines with `time`, `level`, `event`; field values limited to primitives and count records; injectable sink; `createSilentLogger`) with tests in `tests/unit/logger.test.ts`
+- [X] T013 [P] Implement `src/security/encryption.ts`: `parseEncryptionKey(value) → KeyObject` (canonical base64, exactly 32 bytes), `encrypt(plaintext, key, aad) → { iv, authTag, ciphertext }` (AES-256-GCM, 12-byte random IV, 16-byte tag, base64), `decrypt(payload, key, aad)` (validates IV/tag lengths, verifies tag)
+- [X] T014 [P] Write config tests in `tests/unit/config.test.ts`: defaults; overrides; empty strings treated as unset; invalid `MOCK_AI_FAILURE_RATE` (`1.5`, `abc`); invalid `DEMO_MODE`; invalid/missing key → `ConfigError` whose issues name the variable but never include the value
+- [X] T015 Implement `src/config/config.ts`: `loadConfig(env) → AppConfig` and `ConfigError` per research.md R16 (`PORT` 3000, `AUDIT_LOG_PATH` `data/audit-log.json`, `MOCK_AI_DELAY_MS` 2000 in 0–60000, `MOCK_AI_FAILURE_RATE` 0 in 0–1, `AI_TIMEOUT_MS` 5000 in 1–120000, `CIRCUIT_RESET_TIMEOUT_MS` 30000 in 1–3600000, `DEMO_MODE` `true|false`, `AUDIT_ENCRYPTION_KEY` required)
+- [X] T016 [P] Implement `src/observability/logger.ts` (JSON lines with `time`, `level`, `event`; field values limited to primitives and count records; injectable sink; `createSilentLogger`) with tests in `tests/unit/logger.test.ts`
 
 **Checkpoint**: foundation ready → `npm run check` green → commit `feat(security): add sanitizer, Luhn, AES-256-GCM, config and logger`
 
