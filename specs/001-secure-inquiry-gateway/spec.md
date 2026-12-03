@@ -57,7 +57,8 @@ AI provider only ever received placeholders, while the client still receives an 
    `<REDACTED: EMAIL>`, `<REDACTED: CREDIT_CARD>` and `<REDACTED: SSN>` in place of each value,
    and the client receives HTTP 200 with the generated answer and the redacted message.
 2. **Given** a message without personal data, **When** the client submits it, **Then** the AI
-   provider receives the message unchanged and the client receives the generated answer.
+   provider receives the message unchanged (apart from the canonicalization in FR-007) and the
+   client receives the generated answer.
 3. **Given** a 16-digit number whose checksum is not valid for a payment card, **When** it is
    submitted, **Then** it is not labeled as a credit card.
 4. **Given** an invalid request (missing or non-text fields, unknown fields, empty message,
@@ -184,7 +185,8 @@ verify the failure-simulation switch only works when demo mode is on.
   exactly `userId` (text) and `message` (non-empty text).
 - **FR-002**: The system MUST reject bodies that fail validation (missing, extra or wrongly typed
   fields, empty message, malformed JSON, non-JSON content) with HTTP 400 and a generic error that
-  names the invalid fields without echoing their values.
+  names the invalid known fields without echoing their values; unknown fields are reported
+  generically, without repeating their client-supplied names.
 - **FR-003**: The system MUST reject request bodies larger than 10 kb with HTTP 413.
 - **FR-004**: The `userId` MUST be an opaque identifier of 1–64 characters from `[A-Za-z0-9._-]`
   that contains no detectable personal data; otherwise the request is rejected with HTTP 400.
@@ -238,7 +240,7 @@ verify the failure-simulation switch only works when demo mode is on.
 **Audit log**
 
 - **FR-024**: The system MUST append one audit entry per audited inquiry to `data/audit-log.json`
-  with: `id` (UUID), `userId`, `timestamp` (ISO-8601, UTC), `outcome` (`success` | `ai_failure` |
+  (default path, configurable) with: `id` (UUID), `userId`, `timestamp` (ISO-8601, UTC), `outcome` (`success` | `ai_failure` |
   `circuit_open`), `redactedMessage` (plaintext) and `encryptedOriginal` (`iv`, `authTag`,
   `ciphertext`).
 - **FR-025**: The original message MUST be encrypted with AES-256-GCM using a unique random IV per

@@ -102,6 +102,7 @@ invalid input gets 400/413 without echoing values.
   - `userId` must be "1–64 chars from `[A-Za-z0-9._-]`; must contain no detectable PII" (`123456789` → 400)
   - 413 for a body > 10 kb
   - 502 `{"message":"AI service error"}` when the AI fails
+  - 502 when the AI is slower than `AI_TIMEOUT_MS` (timeout counts as a failure, FR-016)
   - `X-Request-Id` on every response
 - [ ] T020 [P] [US1] Write privacy tests in `tests/integration/privacy.test.ts`: after requests with PII (success, malformed JSON quoting PII, 413, AI failure), no log line and no error body contains any raw PII string
 
@@ -149,6 +150,7 @@ AES-256-GCM-encrypted original, atomically and serialized; fail closed.
   - decrypting gives the exact original
   - plaintext fields contain no raw PII; 400/413 produce no entry
   - outcome `ai_failure` on 502
+  - 50 simultaneous POSTs → exactly 50 well-formed entries (SC-004)
   - an audit failure returns 500 without the AI answer
 
 ### Implementation for User Story 2
@@ -159,7 +161,7 @@ AES-256-GCM-encrypted original, atomically and serialized; fail closed.
   - `init()` creates the directory (0700) and the file (`[]`), validating an existing file
   - `append()` runs in the queue: read, push, write a temp file (`wx`, `0600`), `fsync`, `rename`; the temp file is removed on error
 - [ ] T034 [US2] Extend `processInquiry` in `src/inquiry/inquiry.service.ts`:
-  - record the received timestamp
+  - record the received timestamp; the audit entry `id` is the request id (`X-Request-Id`, FR-005)
   - encrypt the exact original with AAD = request id
   - await `auditLog.append` before returning; audit errors propagate → 500 (fail closed)
 - [ ] T035 [US2] Wire `FileAuditLog` in `src/server.ts` (await `init()` before `listen`; abort startup on failure) and add `auditLog` to `createApp` deps in `src/app.ts`
@@ -192,6 +194,7 @@ calling the AI, then recover after the reset timeout.
   - after the reset, a trial success → 200 and further requests flow
   - a trial failure → 503 again
   - a success between failures keeps the breaker CLOSED
+  - three AI timeouts (`AI_TIMEOUT_MS` < AI delay) also open the breaker (FR-016)
 
 ### Implementation for User Story 3
 
