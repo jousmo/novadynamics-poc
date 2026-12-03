@@ -136,16 +136,16 @@ AES-256-GCM-encrypted original, atomically and serialized; fail closed.
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T028 [P] [US2] Write queue tests in `tests/unit/serial-queue.test.ts`: tasks run one at a time in submission order; a rejected task does not block later tasks
-- [ ] T029 [P] [US2] Write audit store tests in `tests/unit/audit-log.test.ts`:
+- [X] T028 [P] [US2] Write queue tests in `tests/unit/serial-queue.test.ts`: tasks run one at a time in submission order; a rejected task does not block later tasks
+- [X] T029 [P] [US2] Write audit store tests in `tests/unit/audit-log.test.ts`:
   - `init` creates `[]` with mode `0600` and validates an existing file
   - append persists entries
   - 50 concurrent appends → 50 entries and valid JSON
   - no `*.tmp` files left behind
   - a corrupt file makes `init` and `append` reject
   - an unwritable directory makes `append` reject
-- [ ] T030 [P] [US2] Write decrypt tool tests in `tests/unit/decrypt-audit.test.ts`: finds an entry by id and returns the exact original; unknown id → error; tampered entry → error
-- [ ] T031 [P] [US2] Write integration tests in `tests/integration/audit-trail.test.ts`:
+- [X] T030 [P] [US2] Write decrypt tool tests in `tests/unit/decrypt-audit.test.ts`: finds an entry by id and returns the exact original; unknown id → error; tampered entry → error
+- [X] T031 [P] [US2] Write integration tests in `tests/integration/audit-trail.test.ts`:
   - one entry per validated inquiry with `id` (equals `X-Request-Id`), `userId`, ISO `timestamp`, `outcome`, `redactedMessage`, `encryptedOriginal`
   - decrypting gives the exact original
   - plaintext fields contain no raw PII; 400/413 produce no entry
@@ -155,17 +155,17 @@ AES-256-GCM-encrypted original, atomically and serialized; fail closed.
 
 ### Implementation for User Story 2
 
-- [ ] T032 [P] [US2] Implement `SerialQueue` in `src/audit/serial-queue.ts`
-- [ ] T033 [US2] Implement `AuditEntry` and `FileAuditLog` in `src/audit/audit-log.ts`:
+- [X] T032 [P] [US2] Implement `SerialQueue` in `src/audit/serial-queue.ts`
+- [X] T033 [US2] Implement `AuditEntry` and `FileAuditLog` in `src/audit/audit-log.ts`:
   - `outcome` `"success" | "ai_failure" | "circuit_open"`, plus `encryptedOriginal` `{ iv, authTag, ciphertext }`
   - `init()` creates the directory (0700) and the file (`[]`), validating an existing file
   - `append()` runs in the queue: read, push, write a temp file (`wx`, `0600`), `fsync`, `rename`; the temp file is removed on error
-- [ ] T034 [US2] Extend `processInquiry` in `src/inquiry/inquiry.service.ts`:
+- [X] T034 [US2] Extend `processInquiry` in `src/inquiry/inquiry.service.ts`:
   - record the received timestamp; the audit entry `id` is the request id (`X-Request-Id`, FR-005)
   - encrypt the exact original with AAD = request id
   - await `auditLog.append` before returning; audit errors propagate → 500 (fail closed)
-- [ ] T035 [US2] Wire `FileAuditLog` in `src/server.ts` (await `init()` before `listen`; abort startup on failure) and add `auditLog` to `createApp` deps in `src/app.ts`
-- [ ] T036 [US2] Implement the operator tool `src/cli/decrypt-audit.ts`: `decryptAuditEntry(entries, id, key)` plus CLI `node dist/cli/decrypt-audit.js <id> [--file <path>]`, which reads the key from `AUDIT_ENCRYPTION_KEY` and prints a warning on stderr that it outputs PII
+- [X] T035 [US2] Wire `FileAuditLog` in `src/server.ts` (await `init()` before `listen`; abort startup on failure) and add `auditLog` to `createApp` deps in `src/app.ts`
+- [X] T036 [US2] Implement the operator tool `src/cli/decrypt-audit.ts`: `decryptAuditEntry(entries, id, key)` plus CLI `node dist/cli/decrypt-audit.js <id> [--file <path>]`, which reads the key from `AUDIT_ENCRYPTION_KEY` and prints a warning on stderr that it outputs PII
 
 **Checkpoint**: US1 + US2 work → `npm run check` green → commit `feat(audit): add encrypted, atomic, fail-closed audit log (US2)`
 

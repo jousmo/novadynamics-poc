@@ -1,6 +1,7 @@
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import type { AiClient } from './ai/mock-ai-client.ts';
+import type { AuditLog } from './audit/audit-log.ts';
 import type { AppConfig } from './config/config.ts';
 import { accessLog } from './http/access-log.ts';
 import { errorHandler, notFoundHandler } from './http/error-handler.ts';
@@ -12,12 +13,13 @@ import type { Logger } from './observability/logger.ts';
 export interface AppDependencies {
   readonly config: AppConfig;
   readonly aiClient: AiClient;
+  readonly auditLog: AuditLog;
   readonly logger: Logger;
 }
 
 /** Composition root: middleware order matters (request id first, error handler last). */
 export function createApp(deps: AppDependencies): Express {
-  const { config, aiClient, logger } = deps;
+  const { config, aiClient, auditLog, logger } = deps;
   const app = express();
 
   app.disable('x-powered-by');
@@ -26,7 +28,13 @@ export function createApp(deps: AppDependencies): Express {
   app.use(helmet());
   app.use(express.json({ limit: '10kb', type: 'application/json' }));
 
-  const inquiryService = createInquiryService({ aiClient, aiTimeoutMs: config.aiTimeoutMs, logger });
+  const inquiryService = createInquiryService({
+    aiClient,
+    aiTimeoutMs: config.aiTimeoutMs,
+    auditLog,
+    encryptionKey: config.encryptionKey,
+    logger,
+  });
   app.use(createInquiryRouter({ inquiryService, logger }));
 
   app.use(notFoundHandler());

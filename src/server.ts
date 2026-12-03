@@ -1,5 +1,6 @@
 import { createMockAiClient } from './ai/mock-ai-client.ts';
 import { createApp } from './app.ts';
+import { FileAuditLog } from './audit/audit-log.ts';
 import { ConfigError, loadConfig, type AppConfig } from './config/config.ts';
 import { createLogger } from './observability/logger.ts';
 
@@ -19,8 +20,23 @@ async function main(): Promise<void> {
     return;
   }
 
+  // Fail fast: an unusable audit store means every request would fail closed anyway.
+  const auditLog = new FileAuditLog(config.auditLogPath);
+  try {
+    await auditLog.init();
+  } catch (error) {
+    const code = typeof error === 'object' && error !== null ? (error as { code?: unknown }).code : undefined;
+    logger.error('audit_log_unavailable', {
+      path: config.auditLogPath,
+      errorName: error instanceof Error ? error.name : 'unknown',
+      errorCode: typeof code === 'string' ? code : undefined,
+    });
+    process.exitCode = 1;
+    return;
+  }
+
   const aiClient = createMockAiClient(config.mockAi);
-  const app = createApp({ config, aiClient, logger });
+  const app = createApp({ config, aiClient, auditLog, logger });
 
   const server = app.listen(config.port, (error?: Error) => {
     if (error) {
@@ -33,6 +49,7 @@ async function main(): Promise<void> {
       mockAiDelayMs: config.mockAi.delayMs,
       mockAiFailureRate: config.mockAi.failureRate,
       aiTimeoutMs: config.aiTimeoutMs,
+      auditLogPath: config.auditLogPath,
     });
   });
 

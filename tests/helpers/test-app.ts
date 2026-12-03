@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Express } from 'express';
+import type { AuditEntry, AuditLog } from '../../src/audit/audit-log.ts';
 import { AiServiceError, GENERATED_ANSWER, type AiClient, type GenerateOptions } from '../../src/ai/mock-ai-client.ts';
 import { createApp, type AppDependencies } from '../../src/app.ts';
 import type { AppConfig } from '../../src/config/config.ts';
@@ -65,25 +66,41 @@ export function createSpyAiClient(behaviour: SpyBehaviour = 'succeed'): SpyAiCli
   return spy;
 }
 
+export interface MemoryAuditLog extends AuditLog {
+  readonly entries: AuditEntry[];
+}
+
+export function createMemoryAuditLog(): MemoryAuditLog {
+  const entries: AuditEntry[] = [];
+  return {
+    entries,
+    append: async (entry) => {
+      entries.push(entry);
+    },
+  };
+}
+
 export interface TestApp {
   readonly app: Express;
   readonly logger: CapturingLogger;
   readonly aiClient: SpyAiClient;
+  readonly auditLog: AuditLog;
   readonly config: AppConfig;
 }
 
-export interface TestAppOverrides extends Partial<Omit<AppDependencies, 'config' | 'logger' | 'aiClient'>> {
+export interface TestAppOverrides {
   readonly config?: Partial<AppConfig>;
   readonly aiClient?: SpyAiClient;
+  readonly auditLog?: AuditLog;
 }
 
 export function buildTestApp(overrides: TestAppOverrides = {}): TestApp {
-  const { config: configOverrides, aiClient: aiOverride, ...rest } = overrides;
-  const config = testConfig(configOverrides);
+  const config = testConfig(overrides.config);
   const logger = createCapturingLogger();
-  const aiClient = aiOverride ?? createSpyAiClient();
-  const app = createApp({ ...rest, config, logger, aiClient } as AppDependencies);
-  return { app, logger, aiClient, config };
+  const aiClient = overrides.aiClient ?? createSpyAiClient();
+  const auditLog = overrides.auditLog ?? createMemoryAuditLog();
+  const deps: AppDependencies = { config, logger, aiClient, auditLog };
+  return { app: createApp(deps), logger, aiClient, auditLog, config };
 }
 
 export async function createTempDir(): Promise<{ readonly path: string; cleanup(): Promise<void> }> {

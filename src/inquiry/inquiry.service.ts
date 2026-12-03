@@ -1,5 +1,8 @@
+import type { KeyObject } from 'node:crypto';
 import type { AiClient } from '../ai/mock-ai-client.ts';
+import type { AuditLog } from '../audit/audit-log.ts';
 import type { Logger } from '../observability/logger.ts';
+import { encrypt } from '../security/encryption.ts';
 import { sanitize, type RedactionCounts } from '../security/sanitizer.ts';
 
 export interface InquiryInput {
@@ -25,19 +28,38 @@ export interface InquiryService {
 export interface InquiryServiceDependencies {
   readonly aiClient: AiClient;
   readonly aiTimeoutMs: number;
+  readonly auditLog: AuditLog;
+  readonly encryptionKey: KeyObject;
   readonly logger: Logger;
+  readonly now?: () => Date;
 }
 
+const errorDetails = (error: unknown): { errorName: string; errorCode: string | undefined } => {
+  const code = typeof error === 'object' && error !== null ? (error as { code?: unknown }).code : undefined;
+  return { errorName: error instanceof Error ? error.name : 'unknown', errorCode: typeof code === 'string' ? code : undefined };
+};
+
 /**
- * The processing pipeline (spec.md › User Story 1):
+ * The processing pipeline (spec.md › User Stories 1–2):
  * 1. sanitize the message (emails → cards → SSNs);
- * 2. call the AI with the redacted text only, bounded by AI_TIMEOUT_MS.
+ * 2. call the AI with the redacted text only, bounded by AI_TIMEOUT_MS;
+ * 3. append the audit entry (redacted plaintext + AES-256-GCM original, AAD = request id) and
+ *    only then return. If the audit write fails the error propagates → HTTP 500 (fail closed).
  */
-export function createInquiryService({ aiClient, aiTimeoutMs, logger }: InquiryServiceDependencies): InquiryService {
+export function createInquiryService({
+  aiClient,
+  aiTimeoutMs,
+  auditLog,
+  encryptionKey,
+  logger,
+  now = () => new Date(),
+}: InquiryServiceDependencies): InquiryService {
   return {
     async process(input) {
       const started = performance.now();
+      const receivedAt = now();
       const { redacted, counts } = sanitize(input.message);
+      const encryptedOriginal = encrypt(input.message, encryptionKey, input.requestId);
 
       let result: InquiryResult;
       try {
@@ -47,11 +69,22 @@ export function createInquiryService({ aiClient, aiTimeoutMs, logger }: InquiryS
         });
         result = { outcome: 'success', answer, redactedMessage: redacted, redactions: counts };
       } catch (error) {
-        logger.warn('ai_call_failed', {
-          requestId: input.requestId,
-          errorName: error instanceof Error ? error.name : 'unknown',
-        });
+        logger.warn('ai_call_failed', { requestId: input.requestId, errorName: errorDetails(error).errorName });
         result = { outcome: 'ai_failure', redactedMessage: redacted, redactions: counts };
+      }
+
+      try {
+        await auditLog.append({
+          id: input.requestId,
+          userId: input.userId,
+          timestamp: receivedAt.toISOString(),
+          outcome: result.outcome,
+          redactedMessage: redacted,
+          encryptedOriginal,
+        });
+      } catch (error) {
+        logger.error('audit_write_failed', { requestId: input.requestId, ...errorDetails(error) });
+        throw error;
       }
 
       logger.info('inquiry_processed', {
