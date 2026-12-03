@@ -93,9 +93,9 @@ invalid input gets 400/413 without echoing values.
 
 ### Tests for User Story 1 ⚠️
 
-- [ ] T017 [P] [US1] Write mock AI tests in `tests/unit/mock-ai-client.test.ts`: answers `Generated Answer.` only after `delayMs` (fake timers); `failureRate` 1 → `AiServiceError`, 0 → success (injected `random`); `simulateFailure` → error; aborted signal rejects and clears the timer
-- [ ] T018 [P] [US1] Create test helpers in `tests/helpers/` (`buildTestApp` with overridable deps, capturing logger, spy AI client, temp directory factory, fake clock)
-- [ ] T019 [P] [US1] Write integration tests in `tests/integration/secure-inquiry.test.ts`:
+- [X] T017 [P] [US1] Write mock AI tests in `tests/unit/mock-ai-client.test.ts`: answers `Generated Answer.` only after `delayMs` (fake timers); `failureRate` 1 → `AiServiceError`, 0 → success (injected `random`); `simulateFailure` → error; aborted signal rejects and clears the timer
+- [X] T018 [P] [US1] Create test helpers in `tests/helpers/` (`buildTestApp` with overridable deps, capturing logger, spy AI client, temp directory factory, fake clock)
+- [X] T019 [P] [US1] Write integration tests in `tests/integration/secure-inquiry.test.ts`:
   - 200 with placeholders, and the AI spy receives only redacted text
   - no-PII message passes unchanged; invalid checksum not labeled
   - 400 for missing fields, wrong types, unknown fields, blank message, malformed JSON, non-JSON content type
@@ -104,20 +104,20 @@ invalid input gets 400/413 without echoing values.
   - 502 `{"message":"AI service error"}` when the AI fails
   - 502 when the AI is slower than `AI_TIMEOUT_MS` (timeout counts as a failure, FR-016)
   - `X-Request-Id` on every response
-- [ ] T020 [P] [US1] Write privacy tests in `tests/integration/privacy.test.ts`: after requests with PII (success, malformed JSON quoting PII, 413, AI failure), no log line and no error body contains any raw PII string
+- [X] T020 [P] [US1] Write privacy tests in `tests/integration/privacy.test.ts`: after requests with PII (success, malformed JSON quoting PII, 413, AI failure), no log line and no error body contains any raw PII string
 
 ### Implementation for User Story 1
 
-- [ ] T021 [P] [US1] Implement `AiClient`, `AiServiceError` and `createMockAiClient({ delayMs, failureRate, random })` in `src/ai/mock-ai-client.ts` (abortable `setTimeout` sleep, failure decided after the delay)
-- [ ] T022 [P] [US1] Implement the body schema in `src/inquiry/inquiry.schema.ts` with `z.strictObject`: `userId` "1–64 chars from `[A-Za-z0-9._-]`; must contain no detectable PII", `message` "non-empty and not only whitespace". The issue formatter returns `{ field, message }` and never input values or unknown key names.
-- [ ] T023 [P] [US1] Implement HTTP middleware:
+- [X] T021 [P] [US1] Implement `AiClient`, `AiServiceError` and `createMockAiClient({ delayMs, failureRate, random })` in `src/ai/mock-ai-client.ts` (abortable `setTimeout` sleep, failure decided after the delay)
+- [X] T022 [P] [US1] Implement the body schema in `src/inquiry/inquiry.schema.ts` with `z.strictObject`: `userId` "1–64 chars from `[A-Za-z0-9._-]`; must contain no detectable PII", `message` "non-empty and not only whitespace". The issue formatter returns `{ field, message }` and never input values or unknown key names.
+- [X] T023 [P] [US1] Implement HTTP middleware:
   - `src/http/request-id.ts`: UUID v4 in `res.locals.requestId` and `X-Request-Id`
   - `src/http/access-log.ts`: `request_completed` with method, path, status, duration
   - `src/http/error-handler.ts`: body-parser errors → 400 `Invalid JSON body` or 413 `Payload Too Large`, logged as `request_rejected` with `reason` only; 404 handler; 500 fallback; never log `err.message` or `err.body`
-- [ ] T024 [US1] Implement `processInquiry` in `src/inquiry/inquiry.service.ts`: sanitize, then call the AI with `AbortSignal.timeout(aiTimeoutMs)` and the redacted text only. Typed results `success` and `ai_failure`. Log `inquiry_processed` with outcome and redaction counts.
-- [ ] T025 [US1] Implement `POST /secure-inquiry` in `src/inquiry/inquiry.routes.ts`: zod validation → 400 `{ message: "Invalid request body", errors }`, success → 200 `{ answer, redactedMessage }`, `ai_failure` → 502 `{ message: "AI service error" }`
-- [ ] T026 [US1] Implement `createApp(deps)` in `src/app.ts`: disable `x-powered-by`; middleware order request id → access log → helmet → `express.json({ limit: "10kb", type: "application/json" })` → routes → 404 → error handler
-- [ ] T027 [US1] Implement `src/server.ts`:
+- [X] T024 [US1] Implement `processInquiry` in `src/inquiry/inquiry.service.ts`: sanitize, then call the AI with `AbortSignal.timeout(aiTimeoutMs)` and the redacted text only. Typed results `success` and `ai_failure`. Log `inquiry_processed` with outcome and redaction counts.
+- [X] T025 [US1] Implement `POST /secure-inquiry` in `src/inquiry/inquiry.routes.ts`: zod validation → 400 `{ message: "Invalid request body", errors }`, success → 200 `{ answer, redactedMessage }`, `ai_failure` → 502 `{ message: "AI service error" }`
+- [X] T026 [US1] Implement `createApp(deps)` in `src/app.ts`: disable `x-powered-by`; middleware order request id → access log → helmet → `express.json({ limit: "10kb", type: "application/json" })` → routes → 404 → error handler
+- [X] T027 [US1] Implement `src/server.ts`:
   - `loadConfig`; on `ConfigError`, log `invalid_configuration` and exit 1
   - wire dependencies, then `listen`
   - graceful shutdown on SIGTERM/SIGINT

@@ -17,6 +17,8 @@ export default defineConfig(
       // Constitution VII: no `any` in production code.
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/consistent-type-imports': 'error',
+      // Express error handlers need a 4th `_next` parameter even when unused.
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   },
 );
