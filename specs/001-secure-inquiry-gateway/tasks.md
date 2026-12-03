@@ -219,18 +219,18 @@ only works with `DEMO_MODE=true`; invalid keys stop the process with exit code 1
 
 ### Tests for User Story 4 ⚠️
 
-- [ ] T042 [P] [US4] Write integration tests in `tests/integration/operations.test.ts`:
+- [X] T042 [P] [US4] Write integration tests in `tests/integration/operations.test.ts`:
   - `/health` → 200 `{ status: "ok", circuitBreaker }`
   - header ignored when demo mode is off; honored when on (→ 502)
   - `MOCK_AI_FAILURE_RATE=1` → 502
-- [ ] T043 [P] [US4] Write e2e startup tests in `tests/e2e/startup.test.ts`, spawning `node src/server.ts`:
+- [X] T043 [P] [US4] Write e2e startup tests in `tests/e2e/startup.test.ts`, spawning `node src/server.ts`:
   - missing, short or non-base64 key and an out-of-range rate → exit 1 with `invalid_configuration`, and the output never contains the key value
   - valid config → `server_started`, then SIGTERM → exit 0
 
 ### Implementation for User Story 4
 
-- [ ] T044 [P] [US4] Implement `GET /health` in `src/http/health.routes.ts` and mount it in `src/app.ts`
-- [ ] T045 [US4] Gate failure simulation in `src/inquiry/inquiry.routes.ts`: `simulateFailure = config.demoMode && header("x-simulate-failure") === "true"`, passed through `processInquiry` to the AI client
+- [X] T044 [P] [US4] Implement `GET /health` in `src/http/health.routes.ts` and mount it in `src/app.ts`
+- [X] T045 [US4] Gate failure simulation in `src/inquiry/inquiry.routes.ts`: `simulateFailure = config.demoMode && header("x-simulate-failure") === "true"`, passed through `processInquiry` to the AI client
 
 **Checkpoint**: all stories work → `npm run check` green → commit `feat(ops): add health endpoint, demo failure switch, startup guards (US4)`
 

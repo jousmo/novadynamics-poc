@@ -9,6 +9,8 @@ export function accessLog(logger: Logger): RequestHandler {
   return (req, res, next) => {
     const started = performance.now();
     res.on('finish', () => {
+      // Successful Docker health checks (every few seconds) would drown the useful lines.
+      if (req.path === '/health' && res.statusCode === 200) return;
       logger.info('request_completed', {
         requestId: getRequestId(res),
         method: req.method,

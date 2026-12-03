@@ -104,6 +104,7 @@ export function createInquiryService({
         outcome: result.outcome,
         durationMs: Math.round(performance.now() - started),
         redactions: counts,
+        simulatedFailure: input.simulateFailure,
       });
       return result;
     },

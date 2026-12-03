@@ -5,6 +5,7 @@ import type { AuditLog } from './audit/audit-log.ts';
 import type { AppConfig } from './config/config.ts';
 import { accessLog } from './http/access-log.ts';
 import { errorHandler, notFoundHandler } from './http/error-handler.ts';
+import { createHealthRouter } from './http/health.routes.ts';
 import { requestId } from './http/request-id.ts';
 import { createInquiryRouter } from './inquiry/inquiry.routes.ts';
 import { createInquiryService } from './inquiry/inquiry.service.ts';
@@ -38,7 +39,8 @@ export function createApp(deps: AppDependencies): Express {
     encryptionKey: config.encryptionKey,
     logger,
   });
-  app.use(createInquiryRouter({ inquiryService, logger }));
+  app.use(createHealthRouter({ breaker }));
+  app.use(createInquiryRouter({ inquiryService, logger, demoMode: config.demoMode }));
 
   app.use(notFoundHandler());
   app.use(errorHandler(logger));

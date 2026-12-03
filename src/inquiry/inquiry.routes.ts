@@ -7,9 +7,13 @@ import type { InquiryService } from './inquiry.service.ts';
 export interface InquiryRouterDependencies {
   readonly inquiryService: InquiryService;
   readonly logger: Logger;
+  /** DEMO_MODE: only then is the x-simulate-failure header honored (Constitution, FR-015). */
+  readonly demoMode: boolean;
 }
 
-export function createInquiryRouter({ inquiryService, logger }: InquiryRouterDependencies): Router {
+const SIMULATE_FAILURE_HEADER = 'x-simulate-failure';
+
+export function createInquiryRouter({ inquiryService, logger, demoMode }: InquiryRouterDependencies): Router {
   const router = Router();
 
   router.post('/secure-inquiry', async (req, res) => {
@@ -21,11 +25,12 @@ export function createInquiryRouter({ inquiryService, logger }: InquiryRouterDep
       return;
     }
 
+    const simulateFailure = demoMode && req.get(SIMULATE_FAILURE_HEADER)?.trim().toLowerCase() === 'true';
     const result = await inquiryService.process({
       requestId,
       userId: parsed.data.userId,
       message: parsed.data.message,
-      simulateFailure: false,
+      simulateFailure,
     });
 
     switch (result.outcome) {
