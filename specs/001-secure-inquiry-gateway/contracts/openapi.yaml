@@ -1,0 +1,153 @@
+openapi: 3.1.0
+info:
+  title: Guardian Integration Gateway
+  version: 1.0.0
+  description: >
+    Secure middleware that redacts PII (emails, credit cards, SSNs) before calling an external AI,
+    keeps an encrypted audit trail and protects the upstream with a circuit breaker.
+servers:
+  - url: http://localhost:3000
+paths:
+  /secure-inquiry:
+    post:
+      summary: Sanitize a message, ask the AI with the redacted text, audit the inquiry
+      operationId: secureInquiry
+      parameters:
+        - name: x-simulate-failure
+          in: header
+          required: false
+          description: Forces the AI call to fail for this request. Honored only when DEMO_MODE=true.
+          schema:
+            type: string
+            enum: ["true"]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InquiryRequest"
+            example:
+              userId: user-42
+              message: "Email me at jane.doe@example.com, card 4111 1111 1111 1111, SSN 123-45-6789"
+      responses:
+        "200":
+          description: AI answered; the inquiry was audited with outcome `success`.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/XRequestId" }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InquiryResponse"
+              example:
+                answer: Generated Answer.
+                redactedMessage: "Email me at <REDACTED: EMAIL>, card <REDACTED: CREDIT_CARD>, SSN <REDACTED: SSN>"
+        "400":
+          description: Invalid JSON, content type, fields, or a userId containing PII. Not audited. Values are never echoed.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/XRequestId" }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+        "413":
+          description: Body larger than 10 kb. Not audited.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/XRequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Message" }
+              example: { message: Payload Too Large }
+        "500":
+          description: The audit entry could not be persisted (fail closed) or an unexpected error occurred.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/XRequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Message" }
+              example: { message: Internal Server Error }
+        "502":
+          description: The AI call failed or timed out while the breaker was CLOSED. Audited as `ai_failure`.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/XRequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Message" }
+              example: { message: AI service error }
+        "503":
+          description: Circuit breaker OPEN (or HALF_OPEN with a trial running). Returned immediately; audited as `circuit_open`.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/XRequestId" }
+            Retry-After:
+              description: Seconds until a trial call is allowed (minimum 1).
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Message" }
+              example: { message: Service Busy }
+  /health:
+    get:
+      summary: Liveness probe (used by the Docker HEALTHCHECK)
+      operationId: health
+      responses:
+        "200":
+          description: The process is up. The breaker state is informational.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/XRequestId" }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+              example: { status: ok, circuitBreaker: CLOSED }
+components:
+  headers:
+    XRequestId:
+      description: Server-generated UUID. For audited inquiries it equals the audit entry id.
+      schema: { type: string, format: uuid }
+  schemas:
+    InquiryRequest:
+      type: object
+      additionalProperties: false
+      required: [userId, message]
+      properties:
+        userId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: "^[A-Za-z0-9._-]{1,64}$"
+          description: Opaque identifier. Rejected if it contains an email, card number or SSN.
+        message:
+          type: string
+          minLength: 1
+          description: Free text. Must not be blank. The whole body is limited to 10 kb.
+    InquiryResponse:
+      type: object
+      required: [answer, redactedMessage]
+      properties:
+        answer: { type: string }
+        redactedMessage: { type: string }
+    Message:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+    ValidationError:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          examples: ["Invalid request body", "Invalid JSON body"]
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string }
+              message: { type: string }
+    Health:
+      type: object
+      required: [status, circuitBreaker]
+      properties:
+        status: { type: string, enum: [ok] }
+        circuitBreaker: { type: string, enum: [CLOSED, OPEN, HALF_OPEN] }
