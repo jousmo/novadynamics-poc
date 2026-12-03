@@ -1,0 +1,19 @@
+# Dependencies & build output
+node_modules/
+dist/
+coverage/
+
+# Secrets: never commit real keys
+.env
+.env.*
+!.env.example
+
+# Runtime data (audit log contains encrypted PII)
+data/*
+!data/.gitkeep
+*.tmp
+
+# Local tooling
+.claude/settings.local.json
+*.log
+.DS_Store
