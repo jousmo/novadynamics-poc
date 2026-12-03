@@ -1,50 +1,116 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+# Guardian Integration Gateway Constitution
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. Raw PII Never Leaves the Trust Boundary (NON-NEGOTIABLE)
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+- Only the sanitized (redacted) message MAY be sent to any external AI or third-party service.
+- The original message MUST NOT appear in stdout/stderr, error messages, HTTP responses, metrics
+  or any plaintext store. This includes framework errors that embed request bodies (for example
+  JSON parse errors, whose messages quote the raw input).
+- The original message MAY be persisted only inside the audit log, and only encrypted
+  (Principle IV).
+- Identifiers stored in plaintext (for example `userId`) MUST NOT contain detectable PII.
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+Rationale: the gateway exists to stop sensitive data from reaching an external AI provider. A
+single leak path (a log line, an echoed error) defeats the product.
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+### II. Fail Closed
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+- If a security control cannot complete (audit write, encryption, configuration validation), the
+  operation MUST fail instead of continuing in a degraded, unaudited state.
+- A request whose audit entry cannot be persisted MUST return HTTP 500, even when the AI call
+  succeeded; the AI answer is discarded.
+- The service MUST refuse to start when required secrets are missing or invalid.
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+Rationale: a compliance gateway that silently skips auditing is worse than one that is down.
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+### III. Untrusted Input Is Validated, Bounded and Canonicalized
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+- Every request body MUST be validated against an explicit schema (zod). Unknown fields are
+  rejected and invalid input returns HTTP 400.
+- JSON bodies MUST be capped at 10 kb.
+- Text MUST be canonicalized (Unicode NFKC, invisible format characters removed) before PII
+  detection, so look-alike characters cannot bypass redaction.
+- Regular expressions MUST be ReDoS-safe: no nested quantifiers and bounded repetition wherever
+  adjacent patterns overlap. This is enforced by lint (`eslint-plugin-regexp`) and by adversarial
+  performance tests.
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+Rationale: input handling is the attack surface. Bounded, canonical input keeps detection
+reliable and CPU usage predictable.
+
+### IV. Cryptographic Hygiene
+
+- Stored data that contains the original message MUST use AES-256-GCM with a unique random
+  96-bit IV per record, and the authentication tag MUST be verified on decryption.
+- Ciphertext MUST be bound to its audit record through additional authenticated data (AAD).
+- Keys MUST come from the environment (`AUDIT_ENCRYPTION_KEY`, 32 bytes, base64), MUST be
+  validated at startup and MUST NOT be logged, committed or returned by any API.
+- Only the Node.js built-in `crypto` module MAY be used; no custom cryptographic primitives.
+
+Rationale: authenticated encryption with standard primitives is the minimum bar for storing PII.
+
+### V. Resilience by Design
+
+- Calls to the external AI MUST go through an in-house circuit breaker (CLOSED, OPEN,
+  HALF_OPEN). No third-party breaker library.
+- While OPEN, requests MUST be rejected immediately (never waiting on the upstream) with HTTP 503
+  and a `Retry-After` header.
+- Upstream calls MUST have a timeout, and timeouts count as failures.
+- Time-dependent logic MUST use an injectable clock so it is deterministic under test.
+
+Rationale: failing fast protects both the caller and the degraded dependency.
+
+### VI. Test-First Security Logic
+
+- Security-relevant modules (sanitizer, Luhn, encryption, circuit breaker, audit store) MUST be
+  pure or dependency-injected and covered by unit tests, including adversarial cases.
+- The HTTP contract MUST be covered by integration tests, including negative paths (400, 413,
+  500, 502, 503) and "no PII in logs" assertions.
+- Each implementation phase MUST end with tests, type checks and lint passing before it is
+  committed.
+
+Rationale: security properties are claims; tests are the evidence.
+
+### VII. Simplicity and Explicit Dependencies
+
+- Prefer the Node.js standard library. Every runtime dependency MUST be justified in the
+  feature's `research.md`.
+- Modules stay small and single-purpose; wiring happens in one composition root (`createApp`).
+- TypeScript `strict` mode is mandatory and `any` is not allowed in production code.
+
+Rationale: less code and fewer dependencies mean a smaller attack surface and an easier review.
+
+## Security Requirements
+
+- Secrets live only in environment variables or an uncommitted `.env`; `.env.example` contains
+  no real values.
+- The container runs as a non-root user with a read-only root filesystem; only the audit data
+  directory is writable.
+- Audit files are created with owner-only permissions (0600) and written atomically
+  (temp file + rename) through a single serialized writer.
+- Every response carries a server-generated `X-Request-Id`; client-supplied identifiers are never
+  trusted for correlation.
+- Demo and test switches (for example the `x-simulate-failure` header) MUST stay disabled unless
+  `DEMO_MODE=true`.
+
+## Development Workflow & Quality Gates
+
+- Spec-Driven Development with GitHub Spec Kit: constitution → specify → clarify → plan → tasks →
+  analyze → implement. Feature artifacts live in `specs/<NNN-feature>/`.
+- AI agents (Claude Code) implement tasks phase by phase; the developer reviews every phase and
+  owns every decision recorded in the spec's Clarifications section.
+- Quality gate per phase: `npm run check` (typecheck + lint + tests) is green, then one commit
+  with a clear Conventional Commits message.
+- AI-assisted commits carry a `Co-Authored-By` trailer for transparency.
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+- This constitution supersedes ad-hoc practices. Every plan MUST include a Constitution Check,
+  and any violation MUST be justified in the plan's Complexity Tracking table.
+- Amendments require a change to this file that bumps the version (semantic versioning: MAJOR
+  for removed or redefined principles, MINOR for new principles or sections, PATCH for
+  clarifications) and notes the affected specs.
+- Reviews verify compliance with Principles I–VII before merge.
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+**Version**: 1.0.0 | **Ratified**: 2026-12-03 | **Last Amended**: 2026-12-03
