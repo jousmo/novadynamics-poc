@@ -181,7 +181,7 @@ calling the AI, then recover after the reset timeout.
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T037 [P] [US3] Write breaker tests in `tests/unit/circuit-breaker.test.ts` with a fake clock:
+- [X] T037 [P] [US3] Write breaker tests in `tests/unit/circuit-breaker.test.ts` with a fake clock:
   - opens after 3 consecutive failures; a success resets the count
   - OPEN rejects without calling the operation, with `retryAfterMs`
   - HALF_OPEN after the reset timeout with a single trial
@@ -189,7 +189,7 @@ calling the AI, then recover after the reset timeout.
   - concurrent calls during the trial are rejected
   - stale results from an older epoch are ignored
   - `onStateChange` events are emitted
-- [ ] T038 [P] [US3] Write integration tests in `tests/integration/circuit-breaker.http.test.ts`:
+- [X] T038 [P] [US3] Write integration tests in `tests/integration/circuit-breaker.http.test.ts`:
   - 3 failures (502), then 503 `{"message":"Service Busy"}` with `Retry-After` in < 50 ms, the AI spy is not called, and the request is audited `circuit_open`
   - after the reset, a trial success → 200 and further requests flow
   - a trial failure → 503 again
@@ -198,12 +198,12 @@ calling the AI, then recover after the reset timeout.
 
 ### Implementation for User Story 3
 
-- [ ] T039 [US3] Implement `CircuitBreaker` and `CircuitOpenError` in `src/resilience/circuit-breaker.ts`:
+- [X] T039 [US3] Implement `CircuitBreaker` and `CircuitOpenError` in `src/resilience/circuit-breaker.ts`:
   - states `CLOSED` / `OPEN` / `HALF_OPEN`, lazy OPEN → HALF_OPEN
   - injectable `now`, single trial flag, epoch guard
   - `retryAfterMs` = remaining OPEN time, or 1000 while a trial runs
-- [ ] T040 [US3] Route AI calls through the breaker in `src/inquiry/inquiry.service.ts` (`CircuitOpenError` → outcome `circuit_open` with `retryAfterSeconds = max(1, ceil(ms/1000))`, still audited). In `src/inquiry/inquiry.routes.ts`, map it to 503 `{ message: "Service Busy" }` with a `Retry-After` header.
-- [ ] T041 [US3] Wire the breaker in `src/server.ts` (`failureThreshold: 3`, `resetTimeoutMs` from config, `circuit_state_change` log) and add `breaker` to `createApp` deps
+- [X] T040 [US3] Route AI calls through the breaker in `src/inquiry/inquiry.service.ts` (`CircuitOpenError` → outcome `circuit_open` with `retryAfterSeconds = max(1, ceil(ms/1000))`, still audited). In `src/inquiry/inquiry.routes.ts`, map it to 503 `{ message: "Service Busy" }` with a `Retry-After` header.
+- [X] T041 [US3] Wire the breaker in `src/server.ts` (`failureThreshold: 3`, `resetTimeoutMs` from config, `circuit_state_change` log) and add `breaker` to `createApp` deps
 
 **Checkpoint**: US1–US3 work → `npm run check` green → commit `feat(resilience): add in-house circuit breaker with fast 503 (US3)`
 

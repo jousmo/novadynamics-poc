@@ -35,6 +35,9 @@ export function createInquiryRouter({ inquiryService, logger }: InquiryRouterDep
       case 'ai_failure':
         res.status(502).json({ message: 'AI service error' });
         return;
+      case 'circuit_open':
+        res.status(503).set('Retry-After', String(result.retryAfterSeconds)).json({ message: 'Service Busy' });
+        return;
     }
   });
 

@@ -2,6 +2,7 @@ import type { KeyObject } from 'node:crypto';
 import type { AiClient } from '../ai/mock-ai-client.ts';
 import type { AuditLog } from '../audit/audit-log.ts';
 import type { Logger } from '../observability/logger.ts';
+import { CircuitOpenError, type CircuitBreaker } from '../resilience/circuit-breaker.ts';
 import { encrypt } from '../security/encryption.ts';
 import { sanitize, type RedactionCounts } from '../security/sanitizer.ts';
 
@@ -19,7 +20,8 @@ interface ProcessedInquiry {
 
 export type InquiryResult =
   | (ProcessedInquiry & { readonly outcome: 'success'; readonly answer: string })
-  | (ProcessedInquiry & { readonly outcome: 'ai_failure' });
+  | (ProcessedInquiry & { readonly outcome: 'ai_failure' })
+  | (ProcessedInquiry & { readonly outcome: 'circuit_open'; readonly retryAfterSeconds: number });
 
 export interface InquiryService {
   process(input: InquiryInput): Promise<InquiryResult>;
@@ -29,6 +31,7 @@ export interface InquiryServiceDependencies {
   readonly aiClient: AiClient;
   readonly aiTimeoutMs: number;
   readonly auditLog: AuditLog;
+  readonly breaker: CircuitBreaker;
   readonly encryptionKey: KeyObject;
   readonly logger: Logger;
   readonly now?: () => Date;
@@ -40,9 +43,10 @@ const errorDetails = (error: unknown): { errorName: string; errorCode: string | 
 };
 
 /**
- * The processing pipeline (spec.md › User Stories 1–2):
+ * The processing pipeline (spec.md › User Stories 1–3):
  * 1. sanitize the message (emails → cards → SSNs);
- * 2. call the AI with the redacted text only, bounded by AI_TIMEOUT_MS;
+ * 2. call the AI with the redacted text only, through the circuit breaker and bounded by
+ *    AI_TIMEOUT_MS; while the breaker is OPEN the AI is not called at all;
  * 3. append the audit entry (redacted plaintext + AES-256-GCM original, AAD = request id) and
  *    only then return. If the audit write fails the error propagates → HTTP 500 (fail closed).
  */
@@ -50,6 +54,7 @@ export function createInquiryService({
   aiClient,
   aiTimeoutMs,
   auditLog,
+  breaker,
   encryptionKey,
   logger,
   now = () => new Date(),
@@ -63,14 +68,21 @@ export function createInquiryService({
 
       let result: InquiryResult;
       try {
-        const answer = await aiClient.generateAnswer(redacted, {
-          signal: AbortSignal.timeout(aiTimeoutMs),
-          simulateFailure: input.simulateFailure,
-        });
+        const answer = await breaker.execute(() =>
+          aiClient.generateAnswer(redacted, {
+            signal: AbortSignal.timeout(aiTimeoutMs),
+            simulateFailure: input.simulateFailure,
+          }),
+        );
         result = { outcome: 'success', answer, redactedMessage: redacted, redactions: counts };
       } catch (error) {
-        logger.warn('ai_call_failed', { requestId: input.requestId, errorName: errorDetails(error).errorName });
-        result = { outcome: 'ai_failure', redactedMessage: redacted, redactions: counts };
+        if (error instanceof CircuitOpenError) {
+          const retryAfterSeconds = Math.max(1, Math.ceil(error.retryAfterMs / 1000));
+          result = { outcome: 'circuit_open', retryAfterSeconds, redactedMessage: redacted, redactions: counts };
+        } else {
+          logger.warn('ai_call_failed', { requestId: input.requestId, errorName: errorDetails(error).errorName });
+          result = { outcome: 'ai_failure', redactedMessage: redacted, redactions: counts };
+        }
       }
 
       try {

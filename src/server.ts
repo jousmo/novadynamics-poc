@@ -3,8 +3,11 @@ import { createApp } from './app.ts';
 import { FileAuditLog } from './audit/audit-log.ts';
 import { ConfigError, loadConfig, type AppConfig } from './config/config.ts';
 import { createLogger } from './observability/logger.ts';
+import { CircuitBreaker } from './resilience/circuit-breaker.ts';
 
 const SHUTDOWN_GRACE_MS = 10_000;
+/** FR-019: the breaker opens after 3 consecutive AI failures. */
+const CIRCUIT_FAILURE_THRESHOLD = 3;
 
 async function main(): Promise<void> {
   const logger = createLogger();
@@ -35,8 +38,13 @@ async function main(): Promise<void> {
     return;
   }
 
+  const breaker = new CircuitBreaker({
+    failureThreshold: CIRCUIT_FAILURE_THRESHOLD,
+    resetTimeoutMs: config.circuitResetTimeoutMs,
+    onStateChange: ({ from, to }) => logger.warn('circuit_state_change', { from, to }),
+  });
   const aiClient = createMockAiClient(config.mockAi);
-  const app = createApp({ config, aiClient, auditLog, logger });
+  const app = createApp({ config, aiClient, auditLog, breaker, logger });
 
   const server = app.listen(config.port, (error?: Error) => {
     if (error) {
@@ -49,6 +57,7 @@ async function main(): Promise<void> {
       mockAiDelayMs: config.mockAi.delayMs,
       mockAiFailureRate: config.mockAi.failureRate,
       aiTimeoutMs: config.aiTimeoutMs,
+      circuitResetTimeoutMs: config.circuitResetTimeoutMs,
       auditLogPath: config.auditLogPath,
     });
   });

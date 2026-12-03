@@ -8,6 +8,7 @@ import { AiServiceError, GENERATED_ANSWER, type AiClient, type GenerateOptions }
 import { createApp, type AppDependencies } from '../../src/app.ts';
 import type { AppConfig } from '../../src/config/config.ts';
 import { createLogger, type Logger } from '../../src/observability/logger.ts';
+import { CircuitBreaker } from '../../src/resilience/circuit-breaker.ts';
 import { parseEncryptionKey } from '../../src/security/encryption.ts';
 
 export const TEST_KEY_BASE64 = randomBytes(32).toString('base64');
@@ -85,6 +86,7 @@ export interface TestApp {
   readonly logger: CapturingLogger;
   readonly aiClient: SpyAiClient;
   readonly auditLog: AuditLog;
+  readonly breaker: CircuitBreaker;
   readonly config: AppConfig;
 }
 
@@ -92,6 +94,7 @@ export interface TestAppOverrides {
   readonly config?: Partial<AppConfig>;
   readonly aiClient?: SpyAiClient;
   readonly auditLog?: AuditLog;
+  readonly breaker?: CircuitBreaker;
 }
 
 export function buildTestApp(overrides: TestAppOverrides = {}): TestApp {
@@ -99,8 +102,10 @@ export function buildTestApp(overrides: TestAppOverrides = {}): TestApp {
   const logger = createCapturingLogger();
   const aiClient = overrides.aiClient ?? createSpyAiClient();
   const auditLog = overrides.auditLog ?? createMemoryAuditLog();
-  const deps: AppDependencies = { config, logger, aiClient, auditLog };
-  return { app: createApp(deps), logger, aiClient, auditLog, config };
+  const breaker =
+    overrides.breaker ?? new CircuitBreaker({ failureThreshold: 3, resetTimeoutMs: config.circuitResetTimeoutMs });
+  const deps: AppDependencies = { config, logger, aiClient, auditLog, breaker };
+  return { app: createApp(deps), logger, aiClient, auditLog, breaker, config };
 }
 
 export async function createTempDir(): Promise<{ readonly path: string; cleanup(): Promise<void> }> {

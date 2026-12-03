@@ -9,17 +9,19 @@ import { requestId } from './http/request-id.ts';
 import { createInquiryRouter } from './inquiry/inquiry.routes.ts';
 import { createInquiryService } from './inquiry/inquiry.service.ts';
 import type { Logger } from './observability/logger.ts';
+import type { CircuitBreaker } from './resilience/circuit-breaker.ts';
 
 export interface AppDependencies {
   readonly config: AppConfig;
   readonly aiClient: AiClient;
   readonly auditLog: AuditLog;
+  readonly breaker: CircuitBreaker;
   readonly logger: Logger;
 }
 
 /** Composition root: middleware order matters (request id first, error handler last). */
 export function createApp(deps: AppDependencies): Express {
-  const { config, aiClient, auditLog, logger } = deps;
+  const { config, aiClient, auditLog, breaker, logger } = deps;
   const app = express();
 
   app.disable('x-powered-by');
@@ -32,6 +34,7 @@ export function createApp(deps: AppDependencies): Express {
     aiClient,
     aiTimeoutMs: config.aiTimeoutMs,
     auditLog,
+    breaker,
     encryptionKey: config.encryptionKey,
     logger,
   });
