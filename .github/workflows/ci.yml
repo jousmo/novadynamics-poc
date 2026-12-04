@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Typecheck, lint (incl. ReDoS rules), tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+
+  docker:
+    name: Docker image + container smoke test
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build --tag guardian-integration-gateway:ci .
+      - name: Start the container and wait for /health
+        run: |
+          docker run -d --name gateway -p 3000:3000 \
+            -e AUDIT_ENCRYPTION_KEY="$(openssl rand -base64 32)" \
+            -e MOCK_AI_DELAY_MS=10 \
+            guardian-integration-gateway:ci
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/health; then break; fi
+            sleep 1
+          done
+          curl -fsS -X POST http://localhost:3000/secure-inquiry \
+            -H 'content-type: application/json' \
+            -d '{"userId":"ci","message":"mail ci@example.com"}' | grep -q '<REDACTED: EMAIL>'
+      - name: Container logs
+        if: always()
+        run: docker logs gateway
