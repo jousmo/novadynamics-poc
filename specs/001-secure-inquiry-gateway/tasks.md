@@ -262,7 +262,7 @@ only works with `DEMO_MODE=true`; invalid keys stop the process with exit code 1
 ## Phase 8: Demo Recording Support (requested for the end)
 
 - [X] T054 [P] Create `scripts/demo.sh`: guided walkthrough with pauses (health, redaction, audit log, decrypt, validation, breaker open/fast 503/recovery, tests)
-- [ ] T055 Record the walkthrough with `scripts/demo.sh --fresh` and add it as `docs/demo.mp4` (< 100 MB)
+- [X] T055 Record the walkthrough with `scripts/demo.sh --fresh` and add it as `docs/demo.mp4` (< 100 MB)
 
 **Checkpoint**: commits `docs(demo): add guided walkthrough script` and `docs: add demo video`
 
