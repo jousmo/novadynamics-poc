@@ -1,0 +1,26 @@
+name: guardian-gateway
+
+services:
+  gateway:
+    build: .
+    image: guardian-integration-gateway:local
+    # Secrets and settings come from .env (copy .env.example, generate the key).
+    env_file: .env
+    environment:
+      PORT: "3000"                              # the app always listens on 3000 inside the container
+      AUDIT_LOG_PATH: /app/data/audit-log.json  # matches the bind mount below
+    ports:
+      - "${HOST_PORT:-3000}:3000"
+    volumes:
+      # Audit log persisted on the host (./data/audit-log.json) so it can be inspected.
+      - ./data:/app/data
+    # Hardening: read-only root filesystem, no Linux capabilities, no privilege escalation.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    init: true
+    restart: unless-stopped

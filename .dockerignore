@@ -1,0 +1,25 @@
+# Keep the build context small and free of secrets
+node_modules
+dist
+coverage
+data
+.env
+.env.*
+!.env.example
+*.log
+
+# Not needed inside the image
+.git
+.github
+.claude
+.specify
+specs
+tests
+docs
+scripts
+*.md
+Dockerfile
+docker-compose.yml
+.dockerignore
+eslint.config.js
+vitest.config.ts
