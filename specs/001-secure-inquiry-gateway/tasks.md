@@ -240,20 +240,20 @@ only works with `DEMO_MODE=true`; invalid keys stop the process with exit code 1
 
 **Purpose**: deployment, CI, documentation, end-to-end validation
 
-- [ ] T046 [P] Create a multi-stage `Dockerfile` (`node:24-alpine`):
+- [X] T046 [P] Create a multi-stage `Dockerfile` (`node:24-alpine`):
   - `npm ci --ignore-scripts`; build stage runs `tsc`; production dependencies only in the final image
   - `USER node`, `/app/data` owned by node
   - `HEALTHCHECK` using Node `fetch` against `/health`
-- [ ] T047 [P] Create `.dockerignore` (node_modules, dist, coverage, data, .env, .git, specs, tests, docs)
-- [ ] T048 [P] Create `docker-compose.yml`:
+- [X] T047 [P] Create `.dockerignore` (node_modules, dist, coverage, data, .env, .git, specs, tests, docs)
+- [X] T048 [P] Create `docker-compose.yml`:
   - `env_file: .env`, `PORT` forced to 3000, port `${HOST_PORT:-3000}:3000`
   - `./data:/app/data`, `read_only: true`, tmpfs `/tmp`
   - `cap_drop: [ALL]`, `no-new-privileges`, `init: true`, `restart: unless-stopped`
-- [ ] T049 [P] Create `.github/workflows/ci.yml` (Node 24: `npm ci`, `npm run check`, `npm run build`, `docker build`)
-- [ ] T050 [P] Write `README.md`: overview, architecture diagram, quickstart (Docker and Node), API, configuration table, security design, testing, SDD artifacts map, troubleshooting (bind mount uid)
-- [ ] T051 [P] Write `docs/AI_WORKFLOW.md`: how AI was orchestrated (Spec Kit flow, prompts, decisions taken by the developer, issues found and verified, guardrails)
-- [ ] T052 Build and run the container, then execute quickstart.md scenarios 1–13 against it, fixing any gap found
-- [ ] T053 Run `npm run test:coverage` and a final `npm run check`
+- [X] T049 [P] Create `.github/workflows/ci.yml` (Node 24: `npm ci`, `npm run check`, `npm run build`, `docker build`)
+- [X] T050 [P] Write `README.md`: overview, architecture diagram, quickstart (Docker and Node), API, configuration table, security design, testing, SDD artifacts map, troubleshooting (bind mount uid)
+- [X] T051 [P] Write `docs/AI_WORKFLOW.md`: how AI was orchestrated (Spec Kit flow, prompts, decisions taken by the developer, issues found and verified, guardrails)
+- [X] T052 Build and run the container, then execute quickstart.md scenarios 1–13 against it, fixing any gap found
+- [X] T053 Run `npm run test:coverage` and a final `npm run check`
 
 **Checkpoint**: commit(s) `build(docker): …`, `ci: …`, `docs: …`
 
